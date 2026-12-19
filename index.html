@@ -1,0 +1,449 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Tic Tac Toe Levels</title>
+<meta name="claude:search" content="A mobile tic tac toe game with six computer levels from random Rookie to an unbeatable perfect player, plus a 4x4 Grand board and a two player mode. Tap to play, earn stars to unlock levels, and install it to your phone's home screen. Also known as noughts and crosses or X and O.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#14122b">
+<meta name="description" content="Free Tic Tac Toe with 6 levels, 2-player mode and offline play. Install it on any phone.">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Tic Tac Toe">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@600;800&display=swap" rel="stylesheet">
+<style>
+/* Plan: night-blue arcade board. Coral X, mint O, yellow for actions. The hero is the live self-playing board. */
+:root{
+  --bg:#14122b; --surface:#1f1b45; --surface-2:#2a2560; --ink:#f4f1ff; --muted:#a8a3d6;
+  --x:#ff5d73; --o:#3de0c0; --hot:#ffd23f; --line:#0b0a1c;
+  --display:"Lilita One","Arial Rounded MT Bold","Arial Black",system-ui,sans-serif;
+  --body:"Nunito",ui-rounded,"SF Pro Rounded",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  color-scheme:dark;
+}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}.mk path,.mk circle{stroke-dashoffset:0}}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font-family:var(--body);font-weight:600;overflow:hidden;touch-action:manipulation;user-select:none;-webkit-user-select:none;overscroll-behavior:none}
+button{font:inherit;color:inherit;cursor:pointer}
+:focus-visible{outline:3px solid var(--hot);outline-offset:3px}
+h1,h2,h3{font-family:var(--display);font-weight:400;margin:0;letter-spacing:.02em}
+
+/* screens */
+.screen{position:absolute;inset:0;display:none;flex-direction:column;align-items:center;gap:16px;padding:calc(env(safe-area-inset-top) + 14px) max(16px,env(safe-area-inset-right)) calc(env(safe-area-inset-bottom) + 18px) max(16px,env(safe-area-inset-left));overflow-y:auto}
+.screen.on{display:flex;animation:in .25s ease-out}
+@keyframes in{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.wrap{width:100%;max-width:440px;display:flex;flex-direction:column;align-items:center;gap:16px;margin:auto 0}
+
+/* buttons */
+.btn{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;min-height:56px;padding:12px 18px;border:3px solid var(--line);border-radius:16px;background:var(--surface-2);font-family:var(--display);font-size:1.25rem;letter-spacing:.03em;box-shadow:0 5px 0 var(--line);transition:transform .08s,box-shadow .08s}
+.btn:active{transform:translateY(4px);box-shadow:0 1px 0 var(--line)}
+.btn.hot{background:var(--hot);color:#2a1d00}
+.btn.mint{background:var(--o);color:#00342b}
+.btn.coral{background:var(--x);color:#3a0510}
+.btn.small{min-height:44px;font-size:1rem;width:auto;padding:8px 16px;border-radius:14px}
+.row{display:flex;gap:10px;width:100%}
+.row>*{flex:1}
+.iconbtn{width:46px;height:46px;border-radius:14px;border:3px solid var(--line);background:var(--surface);display:grid;place-items:center;box-shadow:0 3px 0 var(--line);font-size:1.2rem}
+.iconbtn[aria-pressed="false"]{opacity:.45}
+.topbar{width:100%;max-width:440px;display:flex;align-items:center;justify-content:space-between;gap:10px}
+.topbar h2{font-size:1.5rem}
+
+/* home */
+#home .wrap{gap:18px}
+.hero{display:flex;align-items:center;gap:18px;width:100%;justify-content:center}
+.logo{font-family:var(--display);font-size:clamp(2.6rem,15vw,4.4rem);line-height:.92;letter-spacing:.01em;text-align:left;transform:rotate(-3deg)}
+.logo span{display:block;text-shadow:0 4px 0 var(--line)}
+.logo .a{color:var(--x)}.logo .b{color:var(--ink)}.logo .c{color:var(--o)}
+.demo{width:min(34vw,150px);aspect-ratio:1;flex:none}
+.sub{color:var(--muted);text-align:center;margin:0;font-size:.95rem}
+.menu{display:flex;flex-direction:column;gap:14px;width:100%}
+.mini{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
+.progress{color:var(--muted);font-size:.9rem;text-align:center}
+.progress b{color:var(--hot)}
+
+/* board (shared by demo and game) */
+.board{position:relative;display:grid;grid-template-columns:repeat(var(--n,3),1fr);grid-template-rows:repeat(var(--n,3),1fr);width:100%;aspect-ratio:1}
+.cell{position:relative;border:0;background:transparent;padding:0;display:grid;place-items:center}
+.cell::before{content:"";position:absolute;inset:4px;border-radius:14%;background:var(--surface);transition:background .15s}
+.board.demo-b .cell::before{inset:3px;border-radius:12%}
+.cell:not(:disabled):active::before{background:var(--surface-2)}
+.cell.win::before{background:var(--surface-2);box-shadow:0 0 0 3px var(--hot) inset}
+.cell .mk{position:relative;width:76%;height:76%}
+.mk path,.mk circle{fill:none;stroke-width:13;stroke-linecap:round;stroke-dasharray:1;stroke-dashoffset:1;animation:draw .3s ease-out forwards}
+.mk path:nth-child(2){animation-delay:.14s}
+.mk.x{stroke:var(--x)}.mk.o{stroke:var(--o)}
+.board[style*="--n:4"] .mk path,.board[style*="--n:4"] .mk circle{stroke-width:15}
+@keyframes draw{to{stroke-dashoffset:0}}
+.strike{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.strike line{stroke:var(--hot);stroke-width:5;stroke-linecap:round;stroke-dasharray:1;stroke-dashoffset:1;animation:draw .4s .1s ease-out forwards;filter:drop-shadow(0 0 3px #000)}
+
+/* levels */
+.levels{display:grid;grid-template-columns:1fr 1fr;gap:12px;width:100%}
+.lvl{position:relative;text-align:left;border:3px solid var(--line);border-radius:18px;background:var(--surface);padding:12px 12px 14px;box-shadow:0 5px 0 var(--line);display:flex;flex-direction:column;gap:4px;min-height:132px}
+.lvl:active:not(:disabled){transform:translateY(4px);box-shadow:0 1px 0 var(--line)}
+.lvl .num{font-family:var(--display);font-size:1.9rem;line-height:1;color:var(--hot)}
+.lvl .nm{font-family:var(--display);font-size:1.15rem}
+.lvl .tg{font-size:.78rem;color:var(--muted);line-height:1.25}
+.lvl .st{margin-top:auto;letter-spacing:.15em;color:var(--hot)}
+.lvl .st i{font-style:normal;color:#4a4580}
+.lvl:disabled{opacity:.5;cursor:not-allowed}
+.lvl:disabled .num::after{content:" 🔒";font-size:1rem}
+.lvl.wide{grid-column:1/-1;min-height:0}
+
+/* game */
+#game .wrap{gap:14px;justify-content:center}
+.score{display:flex;gap:10px;width:100%}
+.score div{flex:1;text-align:center;background:var(--surface);border:3px solid var(--line);border-radius:14px;padding:6px 4px;box-shadow:0 3px 0 var(--line)}
+.score small{display:block;font-size:.72rem;color:var(--muted);text-transform:uppercase;letter-spacing:.08em}
+.score b{font-family:var(--display);font-size:1.6rem;font-weight:400}
+.score .sx b{color:var(--x)}.score .so b{color:var(--o)}
+.score div.turn{border-color:var(--hot)}
+.status{font-family:var(--display);font-size:1.4rem;min-height:2rem;text-align:center}
+.status.x{color:var(--x)}.status.o{color:var(--o)}
+.boardwrap{width:min(100%,calc(100dvh - 330px),440px);min-width:240px}
+.lvlchip{background:var(--surface-2);border-radius:99px;padding:4px 10px;font-size:.78rem;white-space:nowrap}
+.btn.small{white-space:nowrap}
+
+/* modal and misc */
+.scrim{position:fixed;inset:0;background:rgba(8,7,24,.72);display:none;place-items:center;padding:20px;z-index:20}
+.scrim.on{display:grid}
+.card{width:100%;max-width:360px;background:var(--surface);border:3px solid var(--line);border-radius:24px;padding:22px 20px;box-shadow:0 8px 0 var(--line);display:flex;flex-direction:column;gap:14px;text-align:center;animation:pop .28s cubic-bezier(.2,1.4,.4,1)}
+@keyframes pop{from{transform:scale(.85);opacity:0}to{transform:none;opacity:1}}
+.card h2{font-size:2rem}
+.card p{margin:0;color:var(--muted)}
+.card ul{margin:0;padding-left:18px;text-align:left;color:var(--ink);display:flex;flex-direction:column;gap:8px}
+.big{font-size:3rem;line-height:1}
+#confetti{position:fixed;inset:0;pointer-events:none;z-index:30}
+.how{width:100%;max-width:440px;background:var(--surface);border:3px solid var(--line);border-radius:20px;padding:18px;display:flex;flex-direction:column;gap:12px;box-shadow:0 5px 0 var(--line)}
+.how p{margin:0;line-height:1.45}
+.how .k{color:var(--hot);font-family:var(--display)}
+@media (max-height:640px){.hero{gap:10px}.logo{font-size:2.4rem}.btn{min-height:50px}}
+</style>
+</head>
+<body>
+
+<!-- HOME -->
+<section id="home" class="screen on" aria-label="Home">
+  <div class="topbar" style="justify-content:flex-end">
+    <button class="iconbtn" id="snd" aria-label="Sound" aria-pressed="true">🔊</button>
+    <button class="iconbtn" id="vib" aria-label="Vibration" aria-pressed="true">📳</button>
+  </div>
+  <div class="wrap">
+    <div class="hero">
+      <h1 class="logo" aria-label="Tic Tac Toe"><span class="a">TIC</span><span class="b">TAC</span><span class="c">TOE</span></h1>
+      <div class="demo"><div class="board demo-b" id="demo" aria-hidden="true"></div></div>
+    </div>
+    <p class="sub">Six levels. Beat them all.</p>
+    <div class="menu">
+      <button class="btn hot" id="goLevels">Play vs Computer</button>
+      <button class="btn mint" id="goPvp">Two Players</button>
+      <button class="btn" id="goHow">How to Play</button>
+    </div>
+    <div class="progress" id="prog"></div>
+    <div class="mini">
+      <button class="btn small" id="installBtn" hidden>Install app</button>
+      <button class="btn small" id="shareBtn">Share game</button>
+    </div>
+  </div>
+</section>
+
+<!-- LEVELS -->
+<section id="levels" class="screen" aria-label="Choose a level">
+  <div class="topbar"><button class="btn small" data-go="home">← Back</button><h2>Pick a level</h2><span style="width:80px"></span></div>
+  <div class="wrap" style="margin-top:0"><div class="levels" id="lvlGrid"></div>
+  <p class="sub">Win a level to unlock the next. On Unbeatable, a draw counts.</p></div>
+</section>
+
+<!-- GAME -->
+<section id="game" class="screen" aria-label="Game">
+  <div class="topbar"><button class="btn small" id="quit">← Menu</button><span class="lvlchip" id="chip"></span><button class="btn small" id="restart">Restart</button></div>
+  <div class="wrap">
+    <div class="score" id="score"></div>
+    <div class="status" id="status" aria-live="polite"></div>
+    <div class="boardwrap"><div class="board" id="board" role="grid" aria-label="Game board"></div></div>
+  </div>
+</section>
+
+<!-- HOW -->
+<section id="how" class="screen" aria-label="How to play">
+  <div class="topbar"><button class="btn small" data-go="home">← Back</button><h2>How to play</h2><span style="width:80px"></span></div>
+  <div class="wrap" style="margin-top:0">
+    <div class="how">
+      <p><span class="k">Goal.</span> Get three of your marks in a row: across, down or diagonally. On the Grand 4×4 board you need four.</p>
+      <p><span class="k">Turns.</span> You are <b style="color:var(--x)">X</b>. Tap an empty square to place your mark. The computer plays <b style="color:var(--o)">O</b>.</p>
+      <p><span class="k">Levels.</span> Beat a level to earn a star and unlock the next. Earn three stars on a level to master it.</p>
+      <p><span class="k">Two players.</span> Pass the phone. X and O take turns on the same screen.</p>
+      <p><span class="k">Offline.</span> Install the game to your home screen and it works without internet.</p>
+    </div>
+  </div>
+</section>
+
+<div class="scrim" id="modal" role="dialog" aria-modal="true"><div class="card" id="card"></div></div>
+<canvas id="confetti"></canvas>
+
+<script src="engine.js"></script>
+<script>
+(function () {
+  "use strict";
+  var E = window.TTT, LEVELS = E.LEVELS;
+  var $ = function (s) { return document.querySelector(s); };
+
+  /* ---------- saved progress ---------- */
+  var S = { clears: {}, sound: true, vib: true };
+  try { var saved = JSON.parse(localStorage.getItem("ttt.v1")); if (saved) S = Object.assign(S, saved); } catch (e) {}
+  function save() { try { localStorage.setItem("ttt.v1", JSON.stringify(S)); } catch (e) {} }
+  function clears(l) { return S.clears[l] || 0; }
+  function unlocked(l) { return l === 1 || clears(l - 1) >= 1; }
+
+  /* ---------- sound and haptics ---------- */
+  var ac;
+  function tone(f, d, type, v, delay) {
+    if (!S.sound) return;
+    try {
+      ac = ac || new (window.AudioContext || window.webkitAudioContext)();
+      if (ac.state === "suspended") ac.resume();
+      var o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime + (delay || 0);
+      o.type = type || "sine"; o.frequency.value = f;
+      g.gain.setValueAtTime(v || .15, t); g.gain.exponentialRampToValueAtTime(.001, t + d);
+      o.connect(g); g.connect(ac.destination); o.start(t); o.stop(t + d);
+    } catch (e) {}
+  }
+  function buzz(p) { if (S.vib && navigator.vibrate) { try { navigator.vibrate(p); } catch (e) {} } }
+  var sfx = {
+    X: function () { tone(520, .1, "triangle"); },
+    O: function () { tone(390, .1, "triangle"); },
+    win: function () { [523, 659, 784, 1046].forEach(function (f, i) { tone(f, .22, "square", .1, i * .1); }); },
+    lose: function () { [330, 262, 196].forEach(function (f, i) { tone(f, .28, "sawtooth", .08, i * .16); }); },
+    draw: function () { tone(330, .2, "sine"); tone(330, .25, "sine", .12, .18); },
+    tap: function () { tone(700, .05, "sine", .08); }
+  };
+
+  /* ---------- screens ---------- */
+  function show(id) {
+    document.querySelectorAll(".screen").forEach(function (s) { s.classList.toggle("on", s.id === id); });
+    if (id === "home") refreshHome();
+    if (id === "levels") buildLevels();
+  }
+  document.addEventListener("click", function (e) {
+    var b = e.target.closest("[data-go]");
+    if (b) { sfx.tap(); show(b.dataset.go); }
+  });
+
+  /* ---------- marks ---------- */
+  function markSVG(p) {
+    return p === "X"
+      ? '<svg class="mk x" viewBox="0 0 100 100" aria-hidden="true"><path d="M24 24L76 76" pathLength="1"/><path d="M76 24L24 76" pathLength="1"/></svg>'
+      : '<svg class="mk o" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="28" pathLength="1"/></svg>';
+  }
+
+  /* ---------- home ---------- */
+  function refreshHome() {
+    var done = LEVELS.filter(function (l) { return clears(l.id) >= 1; }).length;
+    $("#prog").innerHTML = done ? "Levels cleared: <b>" + done + " / " + LEVELS.length + "</b>" : "Start with Rookie and work your way up.";
+    $("#snd").setAttribute("aria-pressed", S.sound); $("#snd").textContent = S.sound ? "🔊" : "🔇";
+    $("#vib").setAttribute("aria-pressed", S.vib);
+  }
+  $("#snd").onclick = function () { S.sound = !S.sound; save(); refreshHome(); sfx.tap(); };
+  $("#vib").onclick = function () { S.vib = !S.vib; save(); refreshHome(); buzz(30); };
+  $("#goLevels").onclick = function () { sfx.tap(); show("levels"); };
+  $("#goHow").onclick = function () { sfx.tap(); show("how"); };
+  $("#goPvp").onclick = function () { sfx.tap(); startGame("pvp", 0); };
+
+  // self-playing demo board on the home screen
+  var demo = { cells: [], turn: "X", timer: 0 };
+  function demoReset() {
+    var b = $("#demo"); b.innerHTML = ""; demo.cells = Array(9).fill(""); demo.turn = "X";
+    for (var i = 0; i < 9; i++) { var c = document.createElement("div"); c.className = "cell"; b.appendChild(c); }
+  }
+  function demoStep() {
+    if (!$("#home").classList.contains("on")) return;
+    var lines = E.linesFor(3, 3), w = E.winner(demo.cells, lines), free = E.empties(demo.cells);
+    if (w || !free.length) { demoReset(); return; }
+    var i = free[Math.floor(Math.random() * free.length)];
+    demo.cells[i] = demo.turn;
+    var cell = $("#demo").children[i]; cell.innerHTML = markSVG(demo.turn);
+    demo.turn = demo.turn === "X" ? "O" : "X";
+    w = E.winner(demo.cells, lines);
+    if (w) w.line.forEach(function (x) { $("#demo").children[x].classList.add("win"); });
+    if (w || E.empties(demo.cells).length === 0) { clearInterval(demo.timer); setTimeout(function () { demoReset(); demo.timer = setInterval(demoStep, 650); }, 1500); }
+  }
+  demoReset(); demo.timer = setInterval(demoStep, 650);
+
+  /* ---------- levels ---------- */
+  function buildLevels() {
+    var g = $("#lvlGrid"); g.innerHTML = "";
+    LEVELS.forEach(function (l) {
+      var c = Math.min(3, clears(l.id)), b = document.createElement("button");
+      b.className = "lvl" + (l.id === 6 ? " wide" : ""); b.disabled = !unlocked(l.id);
+      b.innerHTML = '<span class="num">' + l.id + '</span><span class="nm">' + l.name + '</span><span class="tg">' + l.tag +
+        '</span><span class="st" aria-label="' + c + ' of 3 stars">' + "★".repeat(c) + "<i>" + "★".repeat(3 - c) + "</i></span>";
+      b.onclick = function () { sfx.tap(); startGame("cpu", l.id); };
+      g.appendChild(b);
+    });
+  }
+
+  /* ---------- game ---------- */
+  var G = null;
+  function startGame(mode, level) {
+    var cfg = mode === "cpu" ? LEVELS[level - 1] : { size: 3, k: 3 };
+    G = { mode: mode, level: level, n: cfg.size, k: cfg.k, lines: E.linesFor(cfg.size, cfg.k),
+          scores: { X: 0, O: 0, D: 0 }, starter: "X", cells: [], turn: "X", over: false, lock: false, t: 0 };
+    $("#chip").textContent = mode === "cpu" ? "Level " + level + " · " + cfg.name : "Two players";
+    show("game"); newRound();
+  }
+  function newRound() {
+    clearTimeout(G.t);
+    G.cells = Array(G.n * G.n).fill(""); G.turn = G.starter; G.over = false; G.lock = false;
+    var b = $("#board"); b.innerHTML = ""; b.style.setProperty("--n", G.n);
+    for (var i = 0; i < G.n * G.n; i++) {
+      var c = document.createElement("button");
+      c.className = "cell"; c.dataset.i = i;
+      c.setAttribute("aria-label", "Row " + (Math.floor(i / G.n) + 1) + ", column " + (i % G.n + 1) + ", empty");
+      c.onclick = onCell; b.appendChild(c);
+    }
+    renderScore(); renderStatus();
+    if (G.mode === "cpu" && G.turn === "O") cpuTurn();
+  }
+  function renderScore() {
+    var cpu = G.mode === "cpu", s = G.scores;
+    $("#score").innerHTML =
+      '<div class="sx' + (G.turn === "X" && !G.over ? " turn" : "") + '"><small>' + (cpu ? "You (X)" : "Player X") + '</small><b>' + s.X + '</b></div>' +
+      '<div><small>Draws</small><b>' + s.D + '</b></div>' +
+      '<div class="so' + (G.turn === "O" && !G.over ? " turn" : "") + '"><small>' + (cpu ? "CPU (O)" : "Player O") + '</small><b>' + s.O + '</b></div>';
+  }
+  function renderStatus(text, cls) {
+    var el = $("#status");
+    if (text) { el.textContent = text; el.className = "status " + (cls || ""); return; }
+    var cpu = G.mode === "cpu";
+    if (cpu) { el.textContent = G.turn === "X" ? "Your turn" : "CPU is thinking…"; }
+    else el.textContent = "Player " + G.turn + "'s turn";
+    el.className = "status " + G.turn.toLowerCase();
+  }
+  function onCell(e) {
+    if (G.over || G.lock) return;
+    if (G.mode === "cpu" && G.turn !== "X") return;
+    place(+e.currentTarget.dataset.i);
+  }
+  function place(i) {
+    if (G.over || G.cells[i]) return;
+    var p = G.turn; G.cells[i] = p;
+    var cell = $("#board").children[i];
+    cell.innerHTML = markSVG(p); cell.disabled = true;
+    cell.setAttribute("aria-label", "Row " + (Math.floor(i / G.n) + 1) + ", column " + (i % G.n + 1) + ", " + p);
+    sfx[p](); buzz(12);
+    var w = E.winner(G.cells, G.lines);
+    if (w) return finish(w);
+    if (!E.empties(G.cells).length) return finish(null);
+    G.turn = p === "X" ? "O" : "X";
+    renderScore(); renderStatus();
+    if (G.mode === "cpu" && G.turn === "O") cpuTurn();
+  }
+  function cpuTurn() {
+    G.lock = true;
+    G.t = setTimeout(function () {
+      var i = E.cpuPick(G.cells.slice(), G.level);
+      G.lock = false; place(i);
+    }, 450 + Math.random() * 300);
+  }
+  function finish(w) {
+    G.over = true; G.lock = true;
+    var res = w ? w.p : "D", cpu = G.mode === "cpu";
+    G.scores[res]++;
+    if (w) {
+      var b = $("#board"), n = G.n, a = w.line[0], z = w.line[w.line.length - 1];
+      w.line.forEach(function (x) { b.children[x].classList.add("win"); });
+      var cx = function (i) { return ((i % n) + .5) / n * 100; }, cy = function (i) { return (Math.floor(i / n) + .5) / n * 100; };
+      var svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+      svg.setAttribute("class", "strike"); svg.setAttribute("viewBox", "0 0 100 100");
+      svg.innerHTML = '<line x1="' + cx(a) + '" y1="' + cy(a) + '" x2="' + cx(z) + '" y2="' + cy(z) + '" pathLength="1"/>';
+      b.appendChild(svg);
+    }
+    renderScore();
+    var humanWon = cpu && res === "X", cpuWon = cpu && res === "O";
+    var cleared = false;
+    if (cpu) {
+      cleared = humanWon || (G.level === 5 && res === "D");
+      if (cleared) { S.clears[G.level] = clears(G.level) + 1; save(); }
+    }
+    if (humanWon || (!cpu && w)) { sfx.win(); buzz([40, 40, 80]); }
+    else if (cpuWon) { sfx.lose(); buzz(200); }
+    else { sfx.draw(); buzz(30); }
+    var title, body, big;
+    if (!w) { title = "It's a draw"; big = "🤝"; body = cleared ? "A draw clears Unbeatable. Nicely held." : "Nobody found a line."; renderStatus("Draw"); }
+    else if (cpu) { title = humanWon ? "You win!" : "CPU wins"; big = humanWon ? "🏆" : "🤖"; body = humanWon ? "That is a star for Level " + G.level + "." : "Shake it off and try again."; renderStatus(title, humanWon ? "x" : "o"); }
+    else { title = "Player " + w.p + " wins!"; big = "🏆"; body = "Switch sides and go again."; renderStatus(title, w.p.toLowerCase()); }
+    setTimeout(function () { result(title, body, big, cleared); if (humanWon || (!cpu && w)) confetti(); }, 950);
+  }
+  function result(title, body, big, cleared) {
+    var nextOk = G.mode === "cpu" && G.level < LEVELS.length && unlocked(G.level + 1) && cleared;
+    var c = $("#card");
+    c.innerHTML = '<div class="big">' + big + '</div><h2>' + title + '</h2><p>' + body + '</p>' +
+      (nextOk ? '<button class="btn hot" id="rNext">Next level →</button>' : '') +
+      '<button class="btn ' + (nextOk ? "" : "hot") + '" id="rAgain">Play again</button>' +
+      '<button class="btn" id="rMenu">Menu</button>';
+    $("#modal").classList.add("on");
+    if (nextOk) $("#rNext").onclick = function () { closeModal(); startGame("cpu", G.level + 1); };
+    $("#rAgain").onclick = function () { closeModal(); G.starter = G.starter === "X" ? "O" : "X"; newRound(); };
+    $("#rMenu").onclick = function () { closeModal(); show(G.mode === "cpu" ? "levels" : "home"); };
+  }
+  function closeModal() { $("#modal").classList.remove("on"); }
+  $("#quit").onclick = function () { clearTimeout(G.t); sfx.tap(); show(G.mode === "cpu" ? "levels" : "home"); };
+  $("#restart").onclick = function () { sfx.tap(); G.scores = { X: 0, O: 0, D: 0 }; G.starter = "X"; newRound(); };
+
+  /* ---------- confetti ---------- */
+  function confetti() {
+    var cv = $("#confetti"), cx = cv.getContext("2d"), W = cv.width = innerWidth, H = cv.height = innerHeight;
+    var cols = ["#ff5d73", "#3de0c0", "#ffd23f", "#f4f1ff"], ps = [];
+    for (var i = 0; i < 90; i++) ps.push({ x: Math.random() * W, y: -20 - Math.random() * H * .4, vx: (Math.random() - .5) * 3, vy: 2 + Math.random() * 4, s: 5 + Math.random() * 6, c: cols[i % 4], r: Math.random() * 6 });
+    var t0 = performance.now();
+    (function f(t) {
+      cx.clearRect(0, 0, W, H);
+      ps.forEach(function (p) { p.x += p.vx; p.y += p.vy; p.r += .1; cx.fillStyle = p.c; cx.save(); cx.translate(p.x, p.y); cx.rotate(p.r); cx.fillRect(-p.s / 2, -p.s / 2, p.s, p.s * .6); cx.restore(); });
+      if (t - t0 < 2200) requestAnimationFrame(f); else cx.clearRect(0, 0, W, H);
+    })(t0);
+  }
+
+  /* ---------- install and share ---------- */
+  var deferred = null;
+  var standalone = window.matchMedia("(display-mode: standalone)").matches || navigator.standalone;
+  if (!standalone) $("#installBtn").hidden = false;
+  window.addEventListener("beforeinstallprompt", function (e) { e.preventDefault(); deferred = e; });
+  window.addEventListener("appinstalled", function () { $("#installBtn").hidden = true; });
+  $("#installBtn").onclick = function () {
+    sfx.tap();
+    if (deferred) { deferred.prompt(); deferred = null; return; }
+    var ios = /iphone|ipad|ipod/i.test(navigator.userAgent);
+    var c = $("#card");
+    c.innerHTML = '<div class="big">📲</div><h2>Install the game</h2><ul>' +
+      (ios ? '<li>Open this page in <b>Safari</b>.</li><li>Tap the <b>Share</b> button.</li><li>Choose <b>Add to Home Screen</b>.</li>'
+           : '<li>Open this page in <b>Chrome</b>.</li><li>Tap the <b>⋮ menu</b>.</li><li>Choose <b>Install app</b> or <b>Add to Home screen</b>.</li>') +
+      '</ul><button class="btn hot" id="iOk">Got it</button>';
+    $("#modal").classList.add("on"); $("#iOk").onclick = closeModal;
+  };
+  $("#shareBtn").onclick = function () {
+    sfx.tap();
+    var data = { title: "Tic Tac Toe Levels", text: "Can you beat all 6 levels?", url: location.href };
+    if (navigator.share) { navigator.share(data).catch(function () {}); return; }
+    var c = $("#card");
+    c.innerHTML = '<div class="big">🔗</div><h2>Share the game</h2><p>Copy this link and send it to a friend.</p><p style="color:var(--ink);word-break:break-all;user-select:all">' +
+      location.href.replace(/[<>&"]/g, "") + '</p><button class="btn hot" id="sCopy">Copy link</button><button class="btn" id="sOk">Close</button>';
+    $("#modal").classList.add("on"); $("#sOk").onclick = closeModal;
+    $("#sCopy").onclick = function () { try { navigator.clipboard.writeText(location.href).then(function () { $("#sCopy").textContent = "Copied"; }); } catch (e) {} };
+  };
+  $("#modal").addEventListener("click", function (e) { if (e.target.id === "modal" && !G) closeModal(); });
+
+  /* ---------- offline support ---------- */
+  if ("serviceWorker" in navigator && /^https?:$/.test(location.protocol)) {
+    window.addEventListener("load", function () { try { navigator.serviceWorker.register("sw.js").catch(function () {}); } catch (e) {} });
+  }
+  refreshHome();
+})();
+</script>
+</body>
+</html>
